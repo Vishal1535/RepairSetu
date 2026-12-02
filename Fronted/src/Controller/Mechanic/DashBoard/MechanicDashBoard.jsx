@@ -190,18 +190,20 @@ export const MechanicDashBoard = () => {
       {/* ======================================
           NAVBAR
       ====================================== */}
+      {/* ======================================
+    NAVBAR
+====================================== */}
 
       <nav className="sticky top-0 z-40 bg-white border-b border-gray-100 shadow-sm">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="h-[76px] flex items-center justify-between">
-            {/* LEFT SIDE: BACK ARROW + LOGO */}
+            {/* LEFT SIDE */}
 
             <div className="flex items-center gap-3">
               <button
                 onClick={() => navigate(-1)}
                 className="w-10 h-10 rounded-xl border border-gray-200 hover:bg-pink-50 hover:text-pink-600 flex items-center justify-center transition"
                 title="Go Back"
-                aria-label="Go back"
               >
                 <ArrowLeft size={21} />
               </button>
@@ -242,38 +244,24 @@ export const MechanicDashBoard = () => {
                 </span>
               </div>
 
-              {/* USER DETAILS */}
-
-              <div className="hidden md:flex items-center gap-3 border-l border-gray-200 pl-5">
-                <div className="w-10 h-10 rounded-full bg-pink-100 flex items-center justify-center overflow-hidden border border-pink-200">
-                  {userPhoto ? (
-                    <img
-                      src={userPhoto}
-                      alt={userName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <UserRound size={21} className="text-pink-600" />
-                  )}
-                </div>
-
-                <div className="max-w-[160px]">
-                  <p className="text-sm font-bold text-gray-800 truncate">
-                    {userName}
-                  </p>
-
-                  <p className="text-xs text-gray-400 truncate">{userEmail}</p>
-                </div>
-              </div>
-
-              {/* MENU BUTTON */}
+              {/* PROFILE IMAGE BUTTON */}
 
               <button
+                type="button"
                 onClick={() => setIsMenuOpen(true)}
-                className="w-11 h-11 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 flex items-center justify-center transition"
+                className="w-11 h-11 rounded-full overflow-hidden border-2 border-pink-200 bg-pink-50 hover:border-pink-400 flex items-center justify-center text-pink-600 transition"
+                title="Open Profile Menu"
                 aria-label="Open profile menu"
               >
-                <Menu size={24} />
+                {userPhoto ? (
+                  <img
+                    src={userPhoto}
+                    alt={userName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <UserRound size={22} />
+                )}
               </button>
             </div>
           </div>
@@ -284,13 +272,17 @@ export const MechanicDashBoard = () => {
           RIGHT SIDE MENU
       ====================================== */}
 
+      {/* ======================================
+    RIGHT SIDE PROFILE MENU
+====================================== */}
+
       {isMenuOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]"
           onClick={() => setIsMenuOpen(false)}
         >
           <div
-            className="absolute right-0 top-0 h-full w-[290px] sm:w-[340px] bg-white shadow-2xl"
+            className="absolute right-0 top-0 h-full w-[290px] sm:w-[340px] bg-white shadow-2xl animate-in slide-in-from-right duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             {/* PROFILE HEADER */}
@@ -308,7 +300,7 @@ export const MechanicDashBoard = () => {
                 </button>
               </div>
 
-              {/* USER PROFILE */}
+              {/* PROFILE DETAILS */}
 
               <div className="flex items-center gap-3">
                 <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center border border-white/30 overflow-hidden shrink-0">
@@ -345,14 +337,34 @@ export const MechanicDashBoard = () => {
               </div>
             </div>
 
-            {/* MENU LINKS */}
+            {/* MENU OPTIONS */}
 
-            <div className="p-5 space-y-2">
+            <div className="p-5">
               <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">
-                Account Settings
+                Main Menu
               </p>
 
-              {/* PROFILE */}
+              {/* DASHBOARD */}
+
+              <Link
+                to="/mechanic/dashboard"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-4 rounded-xl hover:bg-pink-50 group transition"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-pink-50 rounded-lg text-pink-600">
+                    <BriefcaseBusiness size={20} />
+                  </div>
+
+                  <span className="font-semibold text-gray-700 text-sm">
+                    Dashboard
+                  </span>
+                </div>
+
+                <ChevronRight size={18} className="text-gray-400" />
+              </Link>
+
+              {/* MY PROFILE */}
 
               <Link
                 to="/profile"
@@ -360,7 +372,7 @@ export const MechanicDashBoard = () => {
                 className="flex items-center justify-between p-4 rounded-xl hover:bg-pink-50 group transition"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-pink-50 rounded-lg text-pink-600">
+                  <div className="p-2.5 bg-purple-50 rounded-lg text-purple-600">
                     <UserRound size={20} />
                   </div>
 
@@ -372,10 +384,10 @@ export const MechanicDashBoard = () => {
                 <ChevronRight size={18} className="text-gray-400" />
               </Link>
 
-              {/* BOOKINGS */}
+              {/* MY BOOKINGS */}
 
               <Link
-                to="/mechanic/bookings"
+                to="/mechanic/my-bookings"
                 onClick={() => setIsMenuOpen(false)}
                 className="flex items-center justify-between p-4 rounded-xl hover:bg-pink-50 group transition"
               >
@@ -393,6 +405,8 @@ export const MechanicDashBoard = () => {
               </Link>
 
               <div className="border-t border-gray-100 my-5" />
+
+              {/* SESSION */}
 
               <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">
                 Session

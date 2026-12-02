@@ -5,6 +5,7 @@ import {
   getMyBookings,
   getBookingDetails,
   acceptBooking,
+  acceptUserOffer,
   rejectBooking,
   updateBookingStatus,
 } from "../Controller/MechanicBookingController.js";
@@ -22,16 +23,25 @@ mechanicBookingRoute.get("/mechanic/Booking/incoming", getIncomingBookings);
 // Get mechanic's all bookings
 mechanicBookingRoute.get("/mechanic/Booking/my-bookings", getMyBookings);
 
-// Accept booking with mechanic's price
+// Mechanic sends counter offer
 mechanicBookingRoute.put("/mechanic/Booking/accept/:bookingId", acceptBooking);
+
+// Mechanic directly accepts user's initial offer
+mechanicBookingRoute.put(
+  "/mechanic/Booking/accept-user-offer/:bookingId",
+  acceptUserOffer,
+);
 
 // Reject booking
 mechanicBookingRoute.put("/mechanic/Booking/reject/:bookingId", rejectBooking);
 
-// Update booking status (in-progress / completed)
-mechanicBookingRoute.put("/mechanic/Booking/status/:bookingId", updateBookingStatus);
+// Update booking status
+mechanicBookingRoute.put(
+  "/mechanic/Booking/status/:bookingId",
+  updateBookingStatus,
+);
 
-// Get booking details (keep this route after fixed routes)
+// Get booking details
 mechanicBookingRoute.get("/mechanic/Booking/:bookingId", getBookingDetails);
 
 export default mechanicBookingRoute;

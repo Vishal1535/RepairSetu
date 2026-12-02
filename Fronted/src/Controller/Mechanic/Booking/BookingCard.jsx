@@ -3,7 +3,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
 import {
-  UserRound,
   MapPin,
   CalendarDays,
   Wrench,
@@ -13,11 +12,15 @@ import {
   XCircle,
   LoaderCircle,
   MessageCircle,
+  Send,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
 
-import { acceptBookingThunk } from "../../../Store/Booking/MechanicBooking/MechanicBookingApi";
+import {
+  acceptBookingThunk,
+  acceptUserOfferThunk,
+} from "../../../Store/Booking/MechanicBooking/MechanicBookingApi";
 
 import { getChatByBookingThunk } from "../../../Store/Chat/ChatApi";
 
@@ -50,11 +53,27 @@ export const BookingCard = ({ booking }) => {
     : "N/A";
 
   // ======================================
-  // ACCEPT BOOKING
+  // ACCEPT CUSTOMER'S OFFER
   // ======================================
 
-  const handleAcceptBooking = async () => {
-    if (!price || Number(price) <= 0) {
+  const handleAcceptUserOffer = async () => {
+    try {
+      await dispatch(acceptUserOfferThunk(booking._id)).unwrap();
+
+      toast.success("Customer's offer accepted successfully");
+    } catch (error) {
+      toast.error(error?.message || "Failed to accept customer's offer");
+    }
+  };
+
+  // ======================================
+  // SEND COUNTER OFFER
+  // ======================================
+
+  const handleCounterOffer = async () => {
+    const mechanicPrice = Number(price);
+
+    if (!price || !Number.isFinite(mechanicPrice) || mechanicPrice <= 0) {
       toast.error("Please enter a valid service price");
       return;
     }
@@ -63,13 +82,14 @@ export const BookingCard = ({ booking }) => {
       await dispatch(
         acceptBookingThunk({
           bookingId: booking._id,
-          price: Number(price),
+          price: mechanicPrice,
         }),
       ).unwrap();
 
-      toast.success("Booking accepted successfully");
+      toast.success("Counter offer sent successfully");
+      setPrice("");
     } catch (error) {
-      toast.error(error?.message || "Failed to accept booking");
+      toast.error(error?.message || "Failed to send counter offer");
     }
   };
 
@@ -262,12 +282,12 @@ export const BookingCard = ({ booking }) => {
           display: flex;
           align-items: center;
           gap: 8px;
-          height: 40px;
+          height: 42px;
           padding: 0 11px;
           border: 1px solid #e9e1f3;
           border-radius: 9px;
           color: #7c3aed;
-          margin-bottom: 14px;
+          margin-bottom: 12px;
         }
 
         .fn-small-price-input:focus-within {
@@ -337,6 +357,15 @@ export const BookingCard = ({ booking }) => {
 
         .fn-small-accept:hover {
           background: #682bc7;
+        }
+
+        .fn-small-counter {
+          background: #e9f7ef;
+          color: #16834b;
+        }
+
+        .fn-small-counter:hover {
+          background: #d7f1e1;
         }
 
         .fn-small-reject {
@@ -428,12 +457,14 @@ export const BookingCard = ({ booking }) => {
           </div>
         </div>
 
-        {/* PRICE */}
+        {/* CUSTOMER OFFER */}
 
         <div className="fn-small-price-row">
           <span>Customer's Offered Price</span>
           <strong>₹{booking.userOffer ?? 0}</strong>
         </div>
+
+        {/* COUNTER OFFER INPUT */}
 
         <div className="fn-small-price-input">
           <IndianRupee size={16} />
@@ -441,15 +472,18 @@ export const BookingCard = ({ booking }) => {
           <input
             type="number"
             min="1"
-            placeholder="Enter your service price"
+            placeholder="Enter your counter offer"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
+            disabled={actionLoading}
           />
         </div>
 
         {/* ACTIONS */}
 
         <div className="fn-small-actions">
+          {/* VIEW DETAILS */}
+
           <button
             className="fn-small-btn fn-small-view"
             onClick={handleViewDetails}
@@ -458,10 +492,12 @@ export const BookingCard = ({ booking }) => {
             View Details
           </button>
 
+          {/* MESSAGE */}
+
           <button
             className="fn-small-btn fn-small-message"
             onClick={handleMessage}
-            disabled={messageLoading}
+            disabled={messageLoading || actionLoading}
           >
             {messageLoading ? (
               <LoaderCircle size={15} className="animate-spin" />
@@ -472,9 +508,11 @@ export const BookingCard = ({ booking }) => {
             {messageLoading ? "Opening Chat..." : "Message"}
           </button>
 
+          {/* ACCEPT USER OFFER */}
+
           <button
             className="fn-small-btn fn-small-accept"
-            onClick={handleAcceptBooking}
+            onClick={handleAcceptUserOffer}
             disabled={actionLoading || messageLoading}
           >
             {actionLoading ? (
@@ -482,8 +520,21 @@ export const BookingCard = ({ booking }) => {
             ) : (
               <CheckCircle2 size={15} />
             )}
-            Accept
+            Accept Offer
           </button>
+
+          {/* SEND COUNTER OFFER */}
+
+          <button
+            className="fn-small-btn fn-small-counter"
+            onClick={handleCounterOffer}
+            disabled={actionLoading || messageLoading}
+          >
+            {actionLoading ? <LoaderCircle size={15} /> : <Send size={15} />}
+            Send Counter
+          </button>
+
+          {/* REJECT */}
 
           <button
             className="fn-small-btn fn-small-reject"

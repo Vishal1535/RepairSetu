@@ -29,7 +29,7 @@ export const ProfileSlide = ({ user, closeDropdown }) => {
     {
       icon: "📋",
       title: "My Bookings",
-      path: "/mechanic/bookings",
+      path: "/mechanic/my-bookings",
     },
     {
       icon: "👤",

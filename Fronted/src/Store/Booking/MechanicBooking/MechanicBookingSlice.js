@@ -5,6 +5,7 @@ import {
   getMyBookingsThunk,
   getBookingDetailsThunk,
   acceptBookingThunk,
+  acceptUserOfferThunk,
   rejectBookingThunk,
   updateBookingStatusThunk,
 } from "./MechanicBookingApi";
@@ -42,6 +43,7 @@ const mechanicBookingSlice = createSlice({
       state.selectedBookingId = null;
     },
 
+    // Clear success and error messages
     clearMechanicBookingMessages: (state) => {
       state.error = null;
       state.success = null;
@@ -95,7 +97,7 @@ const mechanicBookingSlice = createSlice({
           action.payload?.message || "Failed to fetch booking details";
       })
 
-      // ACCEPT BOOKING
+      // SEND MECHANIC COUNTER OFFER
       .addCase(acceptBookingThunk.pending, (state) => {
         state.actionLoading = true;
         state.error = null;
@@ -104,17 +106,78 @@ const mechanicBookingSlice = createSlice({
       .addCase(acceptBookingThunk.fulfilled, (state, action) => {
         state.actionLoading = false;
         state.success =
-          action.payload.message || "Booking accepted successfully";
+          action.payload.message || "Counter offer sent successfully";
 
         const bookingId = action.meta.arg.bookingId;
+        const updatedBooking = action.payload.booking || action.payload.data;
+
+        if (updatedBooking?._id) {
+          state.incomingBookings = state.incomingBookings.filter(
+            (item) => item._id !== bookingId,
+          );
+
+          const exists = state.myBookings.some(
+            (item) => item._id === updatedBooking._id,
+          );
+
+          if (exists) {
+            state.myBookings = state.myBookings.map((item) =>
+              item._id === updatedBooking._id ? updatedBooking : item,
+            );
+          } else {
+            state.myBookings.unshift(updatedBooking);
+          }
+
+          if (state.booking?._id === updatedBooking._id) {
+            state.booking = updatedBooking;
+          }
+        }
+      })
+      .addCase(acceptBookingThunk.rejected, (state, action) => {
+        state.actionLoading = false;
+        state.error = action.payload?.message || "Failed to send counter offer";
+      })
+
+      // ACCEPT USER'S INITIAL OFFER
+      .addCase(acceptUserOfferThunk.pending, (state) => {
+        state.actionLoading = true;
+        state.error = null;
+        state.success = null;
+      })
+      .addCase(acceptUserOfferThunk.fulfilled, (state, action) => {
+        state.actionLoading = false;
+        state.success =
+          action.payload.message || "User offer accepted successfully";
+
+        const bookingId = action.meta.arg;
+        const updatedBooking = action.payload.booking || action.payload.data;
 
         state.incomingBookings = state.incomingBookings.filter(
           (item) => item._id !== bookingId,
         );
+
+        if (updatedBooking?._id) {
+          const exists = state.myBookings.some(
+            (item) => item._id === updatedBooking._id,
+          );
+
+          if (exists) {
+            state.myBookings = state.myBookings.map((item) =>
+              item._id === updatedBooking._id ? updatedBooking : item,
+            );
+          } else {
+            state.myBookings.unshift(updatedBooking);
+          }
+
+          if (state.booking?._id === updatedBooking._id) {
+            state.booking = updatedBooking;
+          }
+        }
       })
-      .addCase(acceptBookingThunk.rejected, (state, action) => {
+      .addCase(acceptUserOfferThunk.rejected, (state, action) => {
         state.actionLoading = false;
-        state.error = action.payload?.message || "Failed to accept booking";
+        state.error =
+          action.payload?.message || "Failed to accept user's offer";
       })
 
       // REJECT BOOKING
@@ -178,5 +241,7 @@ export const {
   closeRejectBookingPopup,
   clearMechanicBookingMessages,
 } = mechanicBookingSlice.actions;
-const mechanicBookingReducer= mechanicBookingSlice.reducer;
-export default mechanicBookingReducer
+
+const mechanicBookingReducer = mechanicBookingSlice.reducer;
+
+export default mechanicBookingReducer;

@@ -48,7 +48,7 @@ export const getBookingDetailsThunk = createAsyncThunk(
   },
 );
 
-// Accept booking
+// Send mechanic's counter offer
 export const acceptBookingThunk = createAsyncThunk(
   "mechanicBooking/acceptBooking",
   async ({ bookingId, price }, { rejectWithValue }) => {
@@ -57,6 +57,25 @@ export const acceptBookingThunk = createAsyncThunk(
         `/mechanic/Booking/accept/${bookingId}`,
         { mechanicPrice: Number(price) },
       );
+
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data || { message: error.message },
+      );
+    }
+  },
+);
+
+// Accept user's initial offer directly
+export const acceptUserOfferThunk = createAsyncThunk(
+  "mechanicBooking/acceptUserOffer",
+  async (bookingId, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.put(
+        `/mechanic/Booking/accept-user-offer/${bookingId}`,
+      );
+
       return response.data;
     } catch (error) {
       return rejectWithValue(
@@ -74,6 +93,7 @@ export const rejectBookingThunk = createAsyncThunk(
       const response = await axiosInstance.put(
         `/mechanic/Booking/reject/${bookingId}`,
       );
+
       return response.data;
     } catch (error) {
       return rejectWithValue(
@@ -84,7 +104,6 @@ export const rejectBookingThunk = createAsyncThunk(
 );
 
 // Update booking status
-
 export const updateBookingStatusThunk = createAsyncThunk(
   "mechanicBooking/updateBookingStatus",
   async ({ bookingId, status }, { rejectWithValue }) => {
