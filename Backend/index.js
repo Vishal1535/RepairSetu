@@ -65,9 +65,11 @@ app.use(
 // ======================================
 // API ROUTES
 // ======================================
+const PORT = process.env.PORT || 5000;
 app.get("/", (req, res) => {
   res.send("FixNear Server is Running");
 });
+
 app.use("/", AIRouter);
 app.use("/", UserRouter);
 app.use("/admin", mechanicManagementRoute);
@@ -87,7 +89,6 @@ app.use("/", mechanicDashboardRoute);
 // PORT
 // ======================================
 
-const PORT = process.env.PORT || 3000;
 
 // ======================================
 // DATABASE + SERVER
