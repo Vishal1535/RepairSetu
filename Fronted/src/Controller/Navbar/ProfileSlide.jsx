@@ -44,21 +44,13 @@ export const ProfileSlide = ({ user, closeDropdown }) => {
       title: "Admin Dashboard",
       path: "/admin/dashboard",
     },
-    {
-      icon: "👥",
-      title: "Manage Users",
-      path: "/admin/users",
-    },
+
     {
       icon: "🔧",
       title: "Manage Mechanics",
       path: "/admin/mechanics",
     },
-    {
-      icon: "📋",
-      title: "Manage Bookings",
-      path: "/admin/bookings",
-    },
+
     {
       icon: "👤",
       title: "My Profile",

@@ -8,6 +8,7 @@ import { ChatRoute } from "./Chat/ChatRoute";
 import { ServicesRoute } from "./UserRoute/Services/Services";
 import { SearchRoute } from "./UserRoute/Search/Search";
 import { MechanicDashBoardRoute } from "./Mechanic/DashBoard/MechanicDashBoardRoute";
+import { AdminDashBoardRoute } from "./Admin/Dashboard/AdminDashBoardRoute";
 export const router = createBrowserRouter([
   ...UserRoute,
   ...CompanyPagesRoute,
@@ -17,5 +18,6 @@ export const router = createBrowserRouter([
   ...ChatRoute,
   ...ServicesRoute,
   ...SearchRoute,
-  ...MechanicDashBoardRoute
+  ...MechanicDashBoardRoute,
+  ...AdminDashBoardRoute
 ]);

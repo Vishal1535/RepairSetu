@@ -7,6 +7,8 @@ import mechanicBookingReducer from "./Booking/MechanicBooking/MechanicBookingSli
 import chatReducer from "./Chat/ChatSlice";
 import reviewReducer from "./Review/ReviewSlice";
 import mechanicDashboardReducer from "./Mechanic/DashBoard/MechanicDashBoardSlice";
+import AdminDashBoardReducer from "./Admin/Dashboard/AdminDashBoardSlice";
+import AiReducer from "./Ai/AiSlice";
 export const store = configureStore({
   reducer: {
     userReducer,
@@ -16,6 +18,8 @@ export const store = configureStore({
     mechanicBookingReducer,
     chatReducer,
     reviewReducer,
-    mechanicDashboardReducer
+    mechanicDashboardReducer,
+    AdminDashBoardReducer,
+    AiReducer
   },
 });

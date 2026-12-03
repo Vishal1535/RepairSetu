@@ -473,13 +473,20 @@ export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    // 1. Validate input
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email and password are required",
       });
     }
 
+    // 2. Find user
     const user = await UserModel.findOne({
       email: email.trim().toLowerCase(),
     });
@@ -491,7 +498,7 @@ export const login = async (req, res) => {
       });
     }
 
-    // Password comparison remains hashed
+    // 3. Compare password
     const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
@@ -501,6 +508,7 @@ export const login = async (req, res) => {
       });
     }
 
+    // 4. Check verification
     if (!user.isVerified) {
       return res.status(403).json({
         success: false,
@@ -508,6 +516,7 @@ export const login = async (req, res) => {
       });
     }
 
+    // 5. Check account status
     if (!user.isActive) {
       return res.status(403).json({
         success: false,
@@ -515,27 +524,40 @@ export const login = async (req, res) => {
       });
     }
 
+    // 6. Check JWT secret
     if (!process.env.JWT_SECRET) {
-      throw new Error("JWT_SECRET is missing in environment variables");
+      console.error("JWT_SECRET is missing");
+
+      return res.status(500).json({
+        success: false,
+        message: "Server configuration error",
+      });
     }
 
+    // 7. Generate JWT
     const token = jwt.sign(
       {
-        userId: user._id,
+        userId: user._id.toString(),
         role: user.role,
       },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" },
+      {
+        expiresIn: "1d",
+      },
     );
+
+    // 8. Production cookie configuration
+    const isProduction = process.env.NODE_ENV === "production";
 
     res.cookie("token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
       maxAge: 24 * 60 * 60 * 1000,
       path: "/",
     });
 
+    // 9. Send response
     return res.status(200).json({
       success: true,
       message: "Login successful",
@@ -549,11 +571,11 @@ export const login = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Login error:", error.message);
+    console.error("Login error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Login failed",
+      message: "Login failed. Please try again later.",
     });
   }
 };

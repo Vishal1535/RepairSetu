@@ -18,6 +18,8 @@ import mechanicBookingRoute from "./Booking/Route/MechanicBookingRoute.js";
 import ChatRouter from "./Chat/Route/ChatRoute.js";
 import mechanicDashboardRoute from "./Mechanic/Route/DashBoard/MechanicDashboardRoutes.js";
 import ReviewRoutes from "./Mechanic/Route/ReviewRoutes.js";
+import AdminRouter from "./Admins/Route/AdminDashBoardRoute.js";
+import AIRouter from "./Ai/AiRoute.js";
 
 // ======================================
 // EXPRESS APP
@@ -64,6 +66,7 @@ app.use(
 // API ROUTES
 // ======================================
 
+app.use("/",AIRouter)
 app.use("/", UserRouter);
 app.use("/admin", mechanicManagementRoute);
 app.use("/", MechanicRouter);
@@ -71,6 +74,7 @@ app.use("/", UserBookingRoutes);
 app.use("/", mechanicBookingRoute);
 app.use("/", ChatRouter);
 app.use("/",ReviewRoutes)
+app.use("/api",AdminRouter)
 app.use("/",mechanicDashboardRoute)
 
 // ======================================
