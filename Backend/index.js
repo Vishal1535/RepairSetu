@@ -28,6 +28,15 @@ import AIRouter from "./Ai/AiRoute.js";
 const app = express();
 
 // ======================================
+// ALLOWED FRONTEND ORIGINS
+// ======================================
+
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://repair-fronted.onrender.com",
+];
+
+// ======================================
 // HTTP SERVER
 // ======================================
 
@@ -39,7 +48,7 @@ const server = createServer(app);
 
 export const io = new Server(server, {
   cors: {
-    origin: "http://localhost:5173",
+    origin: allowedOrigins,
     credentials: true,
   },
 });
@@ -57,7 +66,7 @@ app.use(cookieParser());
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: allowedOrigins,
     credentials: true,
   }),
 );
@@ -65,6 +74,7 @@ app.use(
 // ======================================
 // API ROUTES
 // ======================================
+
 app.get("/", (req, res) => {
   res.send("FixNear Server is Running");
 });
@@ -79,10 +89,6 @@ app.use("/", ChatRouter);
 app.use("/", ReviewRoutes);
 app.use("/api", AdminRouter);
 app.use("/", mechanicDashboardRoute);
-
-// ======================================
-// DEFAULT ROUTE
-// ======================================
 
 // ======================================
 // PORT
@@ -102,7 +108,9 @@ ConnecDb()
     // Run cleanup every 1 hour
     setInterval(
       () => {
-        cleanupOldMessages();
+        cleanupOldMessages().catch((error) => {
+          console.error("Scheduled cleanup error:", error);
+        });
       },
       60 * 60 * 1000,
     );
@@ -113,4 +121,5 @@ ConnecDb()
   })
   .catch((error) => {
     console.error("Database Connection Error:", error);
+    process.exit(1);
   });
