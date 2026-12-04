@@ -256,11 +256,32 @@ export const register = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    // 1. Validation
+    // 1. Validate fields
     if (!name || !email || !password || !phone) {
       return res.status(400).json({
         success: false,
         message: "All fields are required",
+      });
+    }
+
+    if (typeof name !== "string" || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid name",
+      });
+    }
+
+    if (typeof email !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid email",
+      });
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters",
       });
     }
 
@@ -271,17 +292,12 @@ export const register = async (req, res) => {
       });
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters",
-      });
-    }
-
     const normalizedEmail = email.trim().toLowerCase();
 
-    // 2. Check existing user
-    let user = await User.findOne({ email: normalizedEmail });
+    // 2. Find existing account
+    let user = await UserModel.findOne({
+      email: normalizedEmail,
+    });
 
     if (user && user.isVerified) {
       return res.status(409).json({
@@ -297,20 +313,19 @@ export const register = async (req, res) => {
       });
     }
 
-    // 3. Generate OTP
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-
+    // 3. Generate OTP and hash password
+    const otp = generateOTP();
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // 4. Create or update user
+    // 4. Create or update unverified user
     if (user) {
       user.name = name.trim();
       user.phone = phone;
       user.password = hashedPassword;
       user.otp = otp;
-      user.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
+      user.otpExpires = new Date(Date.now() + OTP_EXPIRY);
     } else {
-      user = new User({
+      user = new UserModel({
         name: name.trim(),
         email: normalizedEmail,
         phone,
@@ -318,20 +333,21 @@ export const register = async (req, res) => {
         role: "user",
         isVerified: false,
         otp,
-        otpExpiry: new Date(Date.now() + 5 * 60 * 1000),
+        otpExpires: new Date(Date.now() + OTP_EXPIRY),
       });
     }
 
+    // 5. Save user first
     await user.save();
 
-    // 5. Send response immediately
+    // 6. Respond without waiting for SMTP
     res.status(201).json({
       success: true,
-      message: "Account created successfully. OTP is being sent.",
+      message: "Account created successfully. OTP is being sent to your email.",
       email: normalizedEmail,
     });
 
-    // 6. Send email without blocking the registration response
+    // 7. Send OTP email in background
     sendEmail({
       to: normalizedEmail,
       subject: "FixNear - Email Verification OTP",
@@ -341,7 +357,7 @@ export const register = async (req, res) => {
         console.log("Registration OTP email sent:", normalizedEmail);
       })
       .catch((emailError) => {
-        console.error("Registration OTP email failed:", emailError);
+        console.error("Registration OTP email failed:", emailError.message);
       });
   } catch (error) {
     console.error("Register Error:", error);
