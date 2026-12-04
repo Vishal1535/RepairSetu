@@ -470,32 +470,42 @@ export const resendOTP = async (req, res) => {
       });
     }
 
-    // Generate a fresh OTP
+    // Generate new OTP
     const otp = generateOTP();
 
     user.otp = otp;
     user.otpExpires = new Date(Date.now() + OTP_EXPIRY);
 
+    // Save OTP in database
     await user.save();
 
-    // Send new verification email
-    await sendEmail({
+    // Send response immediately
+    res.status(200).json({
+      success: true,
+      message: "OTP request received. Please check your email.",
+    });
+
+    // Send email in background
+    sendEmail({
       to: normalizedEmail,
       subject: "FixNear - New Email Verification OTP",
       html: otpEmailTemplate(otp, "verification"),
-    });
-
-    return res.status(200).json({
-      success: true,
-      message: "New OTP sent successfully. It is valid for 5 minutes.",
-    });
+    })
+      .then(() => {
+        console.log("Resend OTP email sent:", normalizedEmail);
+      })
+      .catch((emailError) => {
+        console.error("Resend OTP email failed:", emailError.message);
+      });
   } catch (error) {
-    console.error("Resend OTP error:", error.message);
+    console.error("Resend OTP Error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Unable to resend OTP. Please try again.",
-    });
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Unable to resend OTP. Please try again.",
+      });
+    }
   }
 };
 
@@ -618,7 +628,7 @@ export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
 
-    if (!email || typeof email !== "string") {
+    if (!email || typeof email !== "string" || !email.trim()) {
       return res.status(400).json({
         success: false,
         message: "Email is required",
@@ -632,7 +642,7 @@ export const forgotPassword = async (req, res) => {
       isVerified: true,
     });
 
-    // Do not reveal whether an account exists
+    // Do not reveal whether account exists
     if (!user) {
       return res.status(200).json({
         success: true,
@@ -640,32 +650,42 @@ export const forgotPassword = async (req, res) => {
       });
     }
 
-    // Generate OTP without hashing
+    // Generate OTP
     const otp = generateOTP();
 
     user.otp = otp;
     user.otpExpires = new Date(Date.now() + OTP_EXPIRY);
 
+    // Save OTP first
     await user.save();
 
-    // Send professional password reset email
-    await sendEmail({
-      to: normalizedEmail,
-      subject: "FixNear - Password Reset OTP",
-      html: otpEmailTemplate(otp, "reset"),
-    });
-
-    return res.status(200).json({
+    // Respond immediately
+    res.status(200).json({
       success: true,
       message: "If the verified account exists, an OTP will be sent.",
     });
-  } catch (error) {
-    console.error("Forgot password error:", error.message);
 
-    return res.status(500).json({
-      success: false,
-      message: "Could not process password reset request",
-    });
+    // Send email in background
+    sendEmail({
+      to: normalizedEmail,
+      subject: "FixNear - Password Reset OTP",
+      html: otpEmailTemplate(otp, "reset"),
+    })
+      .then(() => {
+        console.log("Password reset OTP email sent:", normalizedEmail);
+      })
+      .catch((emailError) => {
+        console.error("Password reset OTP email failed:", emailError.message);
+      });
+  } catch (error) {
+    console.error("Forgot Password Error:", error);
+
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Could not process password reset request",
+      });
+    }
   }
 };
 
