@@ -33,7 +33,7 @@ const app = express();
 
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://repair-fronted.onrender.com",
+  "https://repair-fronted.vercel.app",
 ];
 
 // ======================================
