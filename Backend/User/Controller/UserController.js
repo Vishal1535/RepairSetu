@@ -254,8 +254,9 @@ const otpEmailTemplate = (otp, purpose = "verification") => {
 
 export const register = async (req, res) => {
   try {
-    const { name, email, password, phone, role } = req.body;
+    const { name, email, password, phone } = req.body;
 
+    // 1. Validation
     if (!name || !email || !password || !phone) {
       return res.status(400).json({
         success: false,
@@ -263,7 +264,14 @@ export const register = async (req, res) => {
       });
     }
 
-    if (typeof password !== "string" || password.length < 8) {
+    if (!/^\d{10}$/.test(String(phone))) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid 10 digit phone number",
+      });
+    }
+
+    if (password.length < 8) {
       return res.status(400).json({
         success: false,
         message: "Password must be at least 8 characters",
@@ -272,70 +280,78 @@ export const register = async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    let user = await UserModel.findOne({
-      email: normalizedEmail,
-    });
+    // 2. Check existing user
+    let user = await User.findOne({ email: normalizedEmail });
 
-    if (user?.isVerified) {
+    if (user && user.isVerified) {
       return res.status(409).json({
         success: false,
-        message: "Email is already registered. Please login.",
+        message: "Email is already registered",
       });
     }
 
-    // Do not overwrite an existing mechanic/admin account
     if (user && user.role !== "user") {
       return res.status(409).json({
         success: false,
-        message: "This email is associated with another account.",
+        message: "This email is already registered",
       });
     }
 
-    // Password hashing remains unchanged
+    // 3. Generate OTP
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Generate OTP without hashing
-    const otp = generateOTP();
-
+    // 4. Create or update user
     if (user) {
-      user.name = name;
-      user.password = hashedPassword;
+      user.name = name.trim();
       user.phone = phone;
+      user.password = hashedPassword;
       user.otp = otp;
-      user.otpExpires = new Date(Date.now() + OTP_EXPIRY);
+      user.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
     } else {
-      user = new UserModel({
-        name,
+      user = new User({
+        name: name.trim(),
         email: normalizedEmail,
-        password: hashedPassword,
         phone,
-        role: role || "user",
+        password: hashedPassword,
+        role: "user",
         isVerified: false,
-        otp: otp,
-        otpExpires: new Date(Date.now() + OTP_EXPIRY),
+        otp,
+        otpExpiry: new Date(Date.now() + 5 * 60 * 1000),
       });
     }
 
     await user.save();
 
-    // Send professional verification email
-    await sendEmail({
+    // 5. Send response immediately
+    res.status(201).json({
+      success: true,
+      message: "Account created successfully. OTP is being sent.",
+      email: normalizedEmail,
+    });
+
+    // 6. Send email without blocking the registration response
+    sendEmail({
       to: normalizedEmail,
       subject: "FixNear - Email Verification OTP",
       html: otpEmailTemplate(otp, "verification"),
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: "OTP sent to your email. It is valid for 5 minutes.",
-    });
+    })
+      .then(() => {
+        console.log("Registration OTP email sent:", normalizedEmail);
+      })
+      .catch((emailError) => {
+        console.error("Registration OTP email failed:", emailError);
+      });
   } catch (error) {
-    console.error("Register error:", error.message);
+    console.error("Register Error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Registration failed. Please try again.",
-    });
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Registration failed. Please try again.",
+      });
+    }
   }
 };
 

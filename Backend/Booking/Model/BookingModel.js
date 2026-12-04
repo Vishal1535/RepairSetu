@@ -138,11 +138,12 @@ const BookingSchema = new mongoose.Schema(
       index: true,
     },
 
-    // Automatically delete cancelled/rejected bookings
+    // Automatically delete cancelled/rejected/completed bookings
     deleteAt: {
       type: Date,
       default: null,
     },
+
     completedAt: {
       type: Date,
       default: null,
@@ -164,7 +165,7 @@ BookingSchema.index({
   createdAt: -1,
 });
 
-// TTL Index: Delete document when deleteAt date expires
+// TTL Index
 BookingSchema.index({ deleteAt: 1 }, { expireAfterSeconds: 0 });
 
 const BookingModel = mongoose.model("Booking", BookingSchema);

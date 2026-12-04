@@ -943,7 +943,7 @@ export const cancelBooking = async (req, res) => {
 
     booking.status = "cancelled";
 
-    // Delete after 24 hours
+    // Automatically delete after 24 hours
     booking.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     await booking.save();

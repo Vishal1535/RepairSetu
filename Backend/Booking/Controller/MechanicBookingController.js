@@ -774,37 +774,35 @@ export const rejectBooking = async (req, res) => {
       });
     }
 
-    const booking = await BookingModel.findOneAndUpdate(
-      {
-        _id: bookingId,
-        mechanic: mechanic._id,
-        status: "pending",
-      },
-      {
-        $set: {
-          status: "rejected",
-          deleteAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        },
-      },
-      {
-        new: true,
-        runValidators: true,
-      },
-    );
+    const booking = await BookingModel.findOne({
+      _id: bookingId,
+      mechanic: mechanic._id,
+    });
 
     if (!booking) {
-      return res.status(400).json({
+      return res.status(404).json({
         success: false,
-        message: "Booking not found or already processed",
+        message: "Booking not found",
       });
     }
 
-    const emailSent = await notifyUser(booking._id);
+    if (booking.status !== "pending") {
+      return res.status(400).json({
+        success: false,
+        message: "Only pending bookings can be rejected",
+      });
+    }
+
+    booking.status = "rejected";
+
+    // Automatically delete after 3 days
+    booking.deleteAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+
+    await booking.save();
 
     return res.status(200).json({
       success: true,
       message: "Booking rejected successfully",
-      emailSent,
       booking,
     });
   } catch (error) {
@@ -908,19 +906,20 @@ export const updateBookingStatus = async (req, res) => {
 
     booking.status = status;
 
+    // COMPLETED BOOKING DELETE AFTER 30 DAYS
     if (status === "completed") {
       const completedDate = new Date();
 
       booking.completedAt = completedDate;
 
-      const deleteDate = new Date(completedDate);
-      deleteDate.setMonth(deleteDate.getMonth() + 12);
-
-      booking.deleteAt = deleteDate;
+      booking.deleteAt = new Date(
+        completedDate.getTime() + 30 * 24 * 60 * 60 * 1000,
+      );
     }
 
     await booking.save();
 
+    // SEND EMAIL
     let emailSent = false;
 
     try {
@@ -929,6 +928,7 @@ export const updateBookingStatus = async (req, res) => {
       console.error("Booking Status Email Error:", emailError);
     }
 
+    // FETCH UPDATED BOOKING
     const updatedBooking = await populateBooking(
       BookingModel.findById(booking._id),
     );
