@@ -3,12 +3,21 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+const EMAIL_USER = process.env.EMAIL_USER;
+const EMAIL_PASS = process.env.EMAIL_PASS;
+
+if (!EMAIL_USER || !EMAIL_PASS) {
+  console.error("Email credentials are missing in environment variables.");
+}
+
 const transporter = nodemailer.createTransport({
-  service: "gmail",
+  host: "smtp.gmail.com",
+  port: 465,
+  secure: true,
 
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
+    user: EMAIL_USER,
+    pass: EMAIL_PASS,
   },
 
   connectionTimeout: 15000,
@@ -16,24 +25,49 @@ const transporter = nodemailer.createTransport({
   socketTimeout: 20000,
 });
 
+// Check SMTP connection when backend starts
+transporter
+  .verify()
+  .then(() => {
+    console.log("Gmail SMTP connection successful.");
+  })
+  .catch((error) => {
+    console.error("Gmail SMTP connection failed:", {
+      message: error.message,
+      code: error.code,
+      command: error.command,
+    });
+  });
+
 const sendEmail = async ({ to, subject, html }) => {
   try {
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-      throw new Error("Email credentials are missing");
+    if (!EMAIL_USER || !EMAIL_PASS) {
+      throw new Error("EMAIL_USER or EMAIL_PASS is missing.");
     }
 
     const info = await transporter.sendMail({
-      from: `"FixNear" <${process.env.EMAIL_USER}>`,
+      from: {
+        name: "FixNear",
+        address: EMAIL_USER,
+      },
       to,
       subject,
       html,
     });
 
-    console.log("Email sent successfully:", info.messageId);
+    if (!info.accepted || info.accepted.length === 0) {
+      throw new Error("Email was not accepted by the recipient server.");
+    }
 
     return info;
   } catch (error) {
-    console.error("Email sending failed:", error.message);
+    console.error("Email sending failed:", {
+      message: error.message,
+      code: error.code,
+      command: error.command,
+      response: error.response,
+    });
+
     throw error;
   }
 };
