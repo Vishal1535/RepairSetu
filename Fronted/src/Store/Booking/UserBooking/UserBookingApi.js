@@ -1,6 +1,26 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axiosInstance from "../../../axiosInstance";
 
+// COMMON ERROR HANDLER
+const handleApiError = (error, rejectWithValue) => {
+  console.error("Booking API Error:", {
+    message: error.message,
+    status: error.response?.status,
+    response: error.response?.data,
+    url: error.config?.url,
+  });
+
+  return rejectWithValue(
+    error.response?.data || {
+      success: false,
+      message:
+        error.code === "ECONNABORTED"
+          ? "Request timeout. Please try again."
+          : error.message || "Something went wrong",
+    },
+  );
+};
+
 // 1. CREATE BOOKING
 export const createBookingThunk = createAsyncThunk(
   "userBooking/createBooking",
@@ -13,9 +33,7 @@ export const createBookingThunk = createAsyncThunk(
 
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data || { message: error.message },
-      );
+      return handleApiError(error, rejectWithValue);
     }
   },
 );
@@ -29,9 +47,7 @@ export const getMyBookingsThunk = createAsyncThunk(
 
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data || { message: error.message },
-      );
+      return handleApiError(error, rejectWithValue);
     }
   },
 );
@@ -45,9 +61,7 @@ export const getBookingDetailsThunk = createAsyncThunk(
 
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data || { message: error.message },
-      );
+      return handleApiError(error, rejectWithValue);
     }
   },
 );
@@ -63,9 +77,7 @@ export const cancelBookingThunk = createAsyncThunk(
 
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data || { message: error.message },
-      );
+      return handleApiError(error, rejectWithValue);
     }
   },
 );
@@ -81,9 +93,7 @@ export const acceptMechanicPriceThunk = createAsyncThunk(
 
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data || { message: error.message },
-      );
+      return handleApiError(error, rejectWithValue);
     }
   },
 );

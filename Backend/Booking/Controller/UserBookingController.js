@@ -580,6 +580,8 @@ export const createBooking = async (req, res) => {
     const { mechanicId, service, description, userOffer, userAddress } =
       req.body;
 
+    // VALIDATION
+
     if (
       !mechanicId ||
       !service?.trim() ||
@@ -634,7 +636,6 @@ export const createBooking = async (req, res) => {
     }
 
     const coordinates = userAddress.location.coordinates;
-
     const [longitude, latitude] = coordinates;
 
     if (
@@ -664,7 +665,7 @@ export const createBooking = async (req, res) => {
     let createdBookingId;
     let createdChatId;
 
-    // TRANSACTION START
+    // DATABASE TRANSACTION
 
     await session.withTransaction(async () => {
       const user = await UserModel.findById(userId).session(session);
@@ -761,37 +762,40 @@ export const createBooking = async (req, res) => {
       });
     }
 
-    // SEND EMAILS
+    // SEND SUCCESS RESPONSE FIRST
 
-    const emailResults = await Promise.allSettled([
-      sendUserBookingEmail(populatedBooking),
-      sendMechanicBookingEmail(populatedBooking),
-    ]);
-
-    const userEmailSent = emailResults[0].status === "fulfilled";
-    const mechanicEmailSent = emailResults[1].status === "fulfilled";
-
-    emailResults.forEach((result, index) => {
-      if (result.status === "rejected") {
-        console.error(
-          index === 0
-            ? "User Booking Email Error:"
-            : "Mechanic Booking Email Error:",
-          result.reason,
-        );
-      }
-    });
-
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       message: "Booking created successfully",
       booking: populatedBooking,
       chatId: createdChatId,
       emailStatus: {
-        userEmailSent,
-        mechanicEmailSent,
+        userEmailSent: null,
+        mechanicEmailSent: null,
       },
     });
+
+    // EMAIL PROCESSING (NON-BLOCKING)
+
+    Promise.allSettled([
+      sendUserBookingEmail(populatedBooking),
+      sendMechanicBookingEmail(populatedBooking),
+    ])
+      .then((emailResults) => {
+        emailResults.forEach((result, index) => {
+          if (result.status === "rejected") {
+            console.error(
+              index === 0
+                ? "User Booking Email Error:"
+                : "Mechanic Booking Email Error:",
+              result.reason,
+            );
+          }
+        });
+      })
+      .catch((error) => {
+        console.error("Booking Email Processing Error:", error);
+      });
   } catch (error) {
     console.error("Create Booking Error:", error);
 
@@ -812,10 +816,12 @@ export const createBooking = async (req, res) => {
       });
     }
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to create booking",
-    });
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to create booking",
+      });
+    }
   } finally {
     await session.endSession();
   }
