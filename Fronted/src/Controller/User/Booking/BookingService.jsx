@@ -3,7 +3,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { createBookingThunk } from "../../../Store/Booking/UserBooking/UserBookingApi";
 import { GetNearbyMechanicDetailsThunk } from "../../../Store/Mechanic/MechanicApi";
-import { cancelBookingThunk } from "../../../Store/Booking/UserBooking/UserBookingApi";
 import toast from "react-hot-toast";
 
 import {
@@ -156,6 +155,60 @@ export const BookingService = () => {
       ...prev,
       [name]: value,
     }));
+
+    // If address changes, old coordinates are no longer reliable.
+    if (
+      ["addressLine", "landmark", "city", "state", "pincode"].includes(name)
+    ) {
+      setCoordinates(null);
+    }
+  };
+
+  // GET COORDINATES FROM MANUAL ADDRESS
+  const getCoordinatesFromAddress = async () => {
+    const fullAddress = [
+      formData.addressLine,
+      formData.landmark,
+      formData.city,
+      formData.state,
+      formData.pincode,
+      "India",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(
+        fullAddress,
+      )}`,
+      {
+        headers: {
+          Accept: "application/json",
+        },
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error("Address location lookup failed");
+    }
+
+    const results = await response.json();
+
+    if (!results.length) {
+      throw new Error("Location not found. Please check your address details.");
+    }
+
+    const latitude = Number(results[0].lat);
+    const longitude = Number(results[0].lon);
+
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      throw new Error("Invalid location coordinates received");
+    }
+
+    return {
+      type: "Point",
+      coordinates: [longitude, latitude],
+    };
   };
 
   // GET CURRENT LOCATION
@@ -212,21 +265,26 @@ export const BookingService = () => {
 
           toast.success("Location and address filled successfully!");
         } catch (error) {
-          console.error(error);
+          console.error("Location address error:", error);
+
           toast.error("Location captured, but address lookup failed");
         } finally {
           setLocationLoading(false);
         }
       },
+
       (error) => {
         setLocationLoading(false);
 
         if (error.code === error.PERMISSION_DENIED) {
           toast.error("Please allow location permission");
+        } else if (error.code === error.TIMEOUT) {
+          toast.error("Location request timed out. Try again.");
         } else {
           toast.error("Unable to fetch your location");
         }
       },
+
       {
         enableHighAccuracy: true,
         timeout: 15000,
@@ -244,29 +302,82 @@ export const BookingService = () => {
       return;
     }
 
-    if (!coordinates) {
-      toast.error("Please select your service location");
+    if (!formData.addressLine.trim()) {
+      toast.error("Please enter your full address");
       return;
     }
 
-    const bookingData = {
-      mechanicId: mechanic_id,
-      service: formData.service,
-      description: formData.description.trim(),
-      userOffer: Number(formData.userOffer),
+    if (!formData.city.trim()) {
+      toast.error("Please enter your city");
+      return;
+    }
 
-      userAddress: {
-        addressType: formData.addressType,
-        addressLine: formData.addressLine.trim(),
-        landmark: formData.landmark.trim(),
-        city: formData.city.trim(),
-        state: formData.state.trim(),
-        pincode: formData.pincode.trim(),
-        location: coordinates,
-      },
-    };
+    if (!formData.state.trim()) {
+      toast.error("Please enter your state");
+      return;
+    }
+
+    if (!/^\d{6}$/.test(formData.pincode.trim())) {
+      toast.error("Please enter a valid 6-digit pincode");
+      return;
+    }
+
+    if (!formData.service) {
+      toast.error("Please select a service");
+      return;
+    }
+
+    if (formData.description.trim().length < 10) {
+      toast.error("Description must be at least 10 characters");
+      return;
+    }
+
+    if (
+      !formData.userOffer ||
+      Number(formData.userOffer) <= 0 ||
+      !Number.isFinite(Number(formData.userOffer))
+    ) {
+      toast.error("Please enter a valid offer amount");
+      return;
+    }
+
+    let serviceLocation = coordinates;
 
     try {
+      // MANUAL ADDRESS COORDINATES
+      if (!serviceLocation) {
+        setLocationLoading(true);
+
+        toast.loading("Finding your address location...", {
+          id: "address-location",
+        });
+
+        serviceLocation = await getCoordinatesFromAddress();
+
+        setCoordinates(serviceLocation);
+
+        toast.success("Address location found!", {
+          id: "address-location",
+        });
+      }
+
+      const bookingData = {
+        mechanicId: mechanic_id,
+        service: formData.service,
+        description: formData.description.trim(),
+        userOffer: Number(formData.userOffer),
+
+        userAddress: {
+          addressType: formData.addressType,
+          addressLine: formData.addressLine.trim(),
+          landmark: formData.landmark.trim(),
+          city: formData.city.trim(),
+          state: formData.state.trim(),
+          pincode: formData.pincode.trim(),
+          location: serviceLocation,
+        },
+      };
+
       const response = await dispatch(createBookingThunk(bookingData)).unwrap();
 
       toast.success(response?.message || "Booking created successfully!");
@@ -276,7 +387,16 @@ export const BookingService = () => {
 
       navigate("/my-bookings");
     } catch (error) {
-      toast.error(error?.message || "Booking creation failed!");
+      console.error("Booking creation error:", error);
+
+      toast.error(
+        error?.message ||
+          (typeof error === "string" ? error : null) ||
+          "Booking creation failed!",
+      );
+    } finally {
+      setLocationLoading(false);
+      toast.dismiss("address-location");
     }
   };
 
@@ -338,6 +458,7 @@ export const BookingService = () => {
                     <h2 className="text-sm font-bold text-slate-800">
                       Service Details
                     </h2>
+
                     <p className="text-xs text-slate-400">
                       Tell us about your repair
                     </p>
@@ -430,6 +551,7 @@ export const BookingService = () => {
                     <h2 className="text-sm font-bold text-slate-800">
                       Service Location
                     </h2>
+
                     <p className="text-xs text-slate-400">
                       Where should the mechanic visit?
                     </p>
@@ -449,6 +571,7 @@ export const BookingService = () => {
                           Current Location
                           <Required />
                         </p>
+
                         <p className="text-xs text-slate-500">
                           Automatically detect your address
                         </p>
@@ -458,7 +581,7 @@ export const BookingService = () => {
                     <button
                       type="button"
                       onClick={getCurrentLocation}
-                      disabled={locationLoading}
+                      disabled={locationLoading || actionLoading}
                       className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
                     >
                       {locationLoading ? (
@@ -473,10 +596,14 @@ export const BookingService = () => {
                     {coordinates && (
                       <p className="w-full text-xs font-medium text-green-700 sm:basis-full">
                         <CheckCircle2 size={14} className="mr-1 inline" />
-                        Location captured successfully
+                        Location coordinates captured successfully
                       </p>
                     )}
                   </div>
+
+                  <p className="text-center text-xs font-medium text-slate-400">
+                    OR ENTER YOUR ADDRESS MANUALLY
+                  </p>
 
                   {/* ADDRESS TYPE */}
                   <div>
@@ -728,10 +855,12 @@ export const BookingService = () => {
                       disabled={actionLoading || locationLoading}
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {actionLoading ? (
+                      {actionLoading || locationLoading ? (
                         <>
                           <Loader2 size={17} className="animate-spin" />
-                          Creating Booking...
+                          {locationLoading
+                            ? "Finding Location..."
+                            : "Creating Booking..."}
                         </>
                       ) : (
                         <>
