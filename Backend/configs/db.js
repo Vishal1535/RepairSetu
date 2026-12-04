@@ -3,7 +3,7 @@ import dns from 'dns'
 dns.setServers(['1.1.1.1'])
 const ConnecDb=async()=>{
     try {
-        mongoose.connect(`${process.env.MONGODB_URL}FixNearDB`)
+      await  mongoose.connect(`${process.env.MONGODB_URL}FixNearDB`)
         console.log("DataBase connect Successfully");
         
     } catch (error) {
